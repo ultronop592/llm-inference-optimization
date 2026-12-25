@@ -1,0 +1,46 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.conda/
+
+# Jupyter Notebook checkpoints & local state
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+
+# Hugging Face & PyTorch model caches
+.cache/
+huggingface/
+hub/
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# Benchmark / profiler transient outputs (keep llm_latency_results.csv tracked)
+*.prof
+*.json.gz
+*_trace.json
+llm_latency_summary.csv
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
