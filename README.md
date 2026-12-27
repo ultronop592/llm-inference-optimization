@@ -1,16 +1,13 @@
-# LLM Inference Optimization — Day 04: Attention Optimization
+# LLM Inference Optimization
 
-A reproducible benchmarking and kernel-profiling study of autoregressive LLM inference latency, memory usage, and attention backend performance on an **NVIDIA Tesla T4** GPU using **Qwen/Qwen2.5-1.5B-Instruct**.
+A reproducible benchmarking, kernel-profiling, and memory-management study of LLM inference on **NVIDIA Tesla T4** GPUs and paged KV-cache simulation.
 
-> **Scope:** This repository currently contains **Day 04 (`Day-04-Attention-Optimization/`)** of the `llm-inference-optimization` series.
+> **Scope:** This repository contains **Day 04 (`Day-04-Attention-Optimization/`)** and **Day 06 (`Day-06-KV-Memory-Allocator/`)** of the `llm-inference-optimization` series.
 
 ## Overview
 
-This repository contains the benchmark notebook, exported Python script, raw latency measurements, and visual charts evaluating:
-
-1. **Prompt Length Scaling (Prefill vs. Decode):** Measuring Time-to-First-Token (TTFT), total generation latency, decode throughput, and average inter-token latency across `1024`, `4096`, and `8192` input tokens.
-2. **Attention Backend Comparison (`sdpa` vs. `eager`):** Comparing PyTorch Scaled Dot-Product Attention (SDPA) against eager attention on latency, throughput, and peak VRAM allocation at `1024` and `4096` tokens.
-3. **SDPA Kernel Dispatch & Microbenchmarking:** Profiling `F.scaled_dot_product_attention` on Turing (`sm_75`), verifying backend availability (`MATH`, `EFFICIENT_ATTENTION`, `FLASH_ATTENTION`), and benchmarking `MATH` vs. `EFFICIENT_ATTENTION` kernels directly with CUDA events.
+* **Day 04 — Attention Optimization:** Benchmarks `Qwen/Qwen2.5-1.5B-Instruct` prompt-length scaling (`1024`, `4096`, `8192` tokens), compares `sdpa` vs. `eager` attention latency and peak VRAM, and profiles PyTorch SDPA kernel dispatch (`MATH` vs. `EFFICIENT_ATTENTION`) on Turing (`sm_75`).
+* **Day 06 — KV Memory Allocator:** Implements and simulates a PagedAttention-style block-based `KVCacheAllocator` with reference-counted prefix caching, copy-on-write tail extension, capacity-exhaustion handling, and non-contiguous physical block reuse.
 
 ## Environment & Hardware
 
@@ -39,6 +36,14 @@ llm-inference-optimization/
 │   │       ├── sdpa_vs_eager.png
 │   │       └── kernel_microbenchmark.png
 │   └── report.md
+├── Day-06-KV-Memory-Allocator/
+│   ├── notebooks/
+│   │   ├── LLM_Inference_day_6_.ipynb
+│   │   └── llm_inference_day_6_.py
+│   ├── benchmarks/
+│   │   └── images/
+│   │       └── kv_allocator_lifecycle.png
+│   └── report.md
 ├── README.md
 ├── requirements.txt
 └── .gitignore
@@ -46,11 +51,15 @@ llm-inference-optimization/
 
 | Path | Description |
 | :--- | :--- |
-| [Day-04-Attention-Optimization/notebooks/LLM_Inference_Latency_benchmark.ipynb](Day-04-Attention-Optimization/notebooks/LLM_Inference_Latency_benchmark.ipynb) | Primary Google Colab notebook with full code, outputs, and profiling tables. |
-| [Day-04-Attention-Optimization/notebooks/llm_inference_latency_benchmark.py](Day-04-Attention-Optimization/notebooks/llm_inference_latency_benchmark.py) | Exported Python script version of the Colab notebook. |
+| [Day-04-Attention-Optimization/notebooks/LLM_Inference_Latency_benchmark.ipynb](Day-04-Attention-Optimization/notebooks/LLM_Inference_Latency_benchmark.ipynb) | Day 04 Colab notebook with full code, outputs, and profiling tables. |
+| [Day-04-Attention-Optimization/notebooks/llm_inference_latency_benchmark.py](Day-04-Attention-Optimization/notebooks/llm_inference_latency_benchmark.py) | Exported Python script version of the Day 04 notebook. |
 | [Day-04-Attention-Optimization/benchmarks/llm_latency_results.csv](Day-04-Attention-Optimization/benchmarks/llm_latency_results.csv) | Raw per-run benchmark results for `sdpa` across 1024, 4096, and 8192 prompt tokens. |
-| [Day-04-Attention-Optimization/benchmarks/images/](Day-04-Attention-Optimization/benchmarks/images/) | Generated benchmark charts (`prompt_scaling.png`, `sdpa_vs_eager.png`, `kernel_microbenchmark.png`). |
-| [Day-04-Attention-Optimization/report.md](Day-04-Attention-Optimization/report.md) | Detailed methodology, hardware specs, observed metrics, and technical findings. |
+| [Day-04-Attention-Optimization/benchmarks/images/](Day-04-Attention-Optimization/benchmarks/images/) | Day 04 charts (`prompt_scaling.png`, `sdpa_vs_eager.png`, `kernel_microbenchmark.png`). |
+| [Day-04-Attention-Optimization/report.md](Day-04-Attention-Optimization/report.md) | Day 04 methodology, hardware specs, observed metrics, and technical findings. |
+| [Day-06-KV-Memory-Allocator/notebooks/LLM_Inference_day_6_.ipynb](Day-06-KV-Memory-Allocator/notebooks/LLM_Inference_day_6_.ipynb) | Day 06 Colab notebook implementing `KVCacheAllocator` and simulation trace. |
+| [Day-06-KV-Memory-Allocator/notebooks/llm_inference_day_6_.py](Day-06-KV-Memory-Allocator/notebooks/llm_inference_day_6_.py) | Exported Python script version of the Day 06 notebook. |
+| [Day-06-KV-Memory-Allocator/benchmarks/images/kv_allocator_lifecycle.png](Day-06-KV-Memory-Allocator/benchmarks/images/kv_allocator_lifecycle.png) | Day 06 physical block utilization & prefix-sharing lifecycle chart. |
+| [Day-06-KV-Memory-Allocator/report.md](Day-06-KV-Memory-Allocator/report.md) | Day 06 KV cache allocator architecture and full simulation trace report. |
 | [requirements.txt](requirements.txt) | Python dependencies for running the benchmark. |
 | [.gitignore](.gitignore) | Git ignore rules for Python, Jupyter, PyTorch/Hugging Face caches, and OS/IDE files. |
 
@@ -155,6 +164,33 @@ llm-inference-optimization/
 
 ---
 
+### 4. Day 06 — Paged KV Memory Allocator Simulation (`KVCacheAllocator`)
+
+![KV Cache Allocator Lifecycle](Day-06-KV-Memory-Allocator/benchmarks/images/kv_allocator_lifecycle.png)
+
+#### Main Lifecycle Trace (`num_blocks=12`, `block_size=4`, 48 Token Slots)
+
+| Step | Operation | Physical Block Tables | Occupied / Total | Utilization | Free Slots |
+| :---: | :--- | :--- | ---: | ---: | ---: |
+| 1 | `allocate("R1", 10)` | `R1: [0, 1, 2]` (`ref=1`) | 3 / 12 | 25.00% | 36 |
+| 2 | `extend("R1", 5)` | `R1: [0, 1, 2, 3]` (`ref=1`) | 4 / 12 | 33.33% | 32 |
+| 3 | `release("R1")` | *(none)* | 0 / 12 | 0.00% | 48 |
+| 4 | `allocate("R2", 8)` + `cache_prefix` + `attach("R3")` | `R2: [4, 5]`, `R3: [4, 5]`, `cache: [4, 5]` (`ref=3`) | 2 / 12 | 16.67% | 40 |
+| 5 | `release("R2")` | `R3: [4, 5]`, `cache: [4, 5]` (`ref=2`) | 2 / 12 | 16.67% | 40 |
+| 6 | `extend("R3", 6)` | `R3: [4, 5, 6, 7]` (`4,5: ref=2`; `6,7: ref=1`) | 4 / 12 | 33.33% | 32 |
+| 7 | `release("R3")` | `cache: [4, 5]` (`ref=1`) | 2 / 12 | 16.67% | 40 |
+| 8 | `evict_prefix("transformer_prefix")` | *(none)* | 0 / 12 | 0.00% | 48 |
+
+#### Capacity Exhaustion & Non-Contiguous Reclamation (`num_blocks=3`, `block_size=4`)
+
+| Step | Operation | Outcome | Request Tables | Utilization |
+| :---: | :--- | :--- | :--- | ---: |
+| 9 | `allocate("A", 8)` | `ALLOCATED A: [0, 1]` | `A: [0, 1]` | 66.67% |
+| 10 | `allocate("B", 8)` | `ALLOCATION FAILED: needs 2 blocks, only 1 free` | `A: [0, 1]` | 66.67% |
+| 11 | `release("A")` + `allocate("B", 8)` | `ALLOCATED B: [2, 0]` (non-contiguous reuse) | `B: [2, 0]` | 66.67% |
+
+---
+
 ## Quick Start
 
 ### 1. Run in Google Colab (Recommended)
@@ -171,4 +207,5 @@ pip install -r requirements.txt
 
 ## Documentation
 
-For full experimental methodology and analysis, see [Day-04-Attention-Optimization/report.md](Day-04-Attention-Optimization/report.md).
+* **Day 04 — Attention Optimization:** [Day-04-Attention-Optimization/report.md](Day-04-Attention-Optimization/report.md)
+* **Day 06 — KV Memory Allocator:** [Day-06-KV-Memory-Allocator/report.md](Day-06-KV-Memory-Allocator/report.md)
