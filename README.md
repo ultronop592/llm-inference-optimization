@@ -2,12 +2,13 @@
 
 A reproducible benchmarking, kernel-profiling, and memory-management study of LLM inference on **NVIDIA Tesla T4** GPUs and paged KV-cache simulation.
 
-> **Scope:** This repository contains **Day 04 (`Day-04-Attention-Optimization/`)** and **Day 06 (`Day-06-KV-Memory-Allocator/`)** of the `llm-inference-optimization` series.
+> **Scope:** This repository contains **Day 04 (`Day-04-Attention-Optimization/`)**, **Day 06 (`Day-06-KV-Memory-Allocator/`)**, and **Day 07 (`Day-07-Batch-Inference-Benchmark/`)** of the `llm-inference-optimization` series.
 
 ## Overview
 
 * **Day 04 — Attention Optimization:** Benchmarks `Qwen/Qwen2.5-1.5B-Instruct` prompt-length scaling (`1024`, `4096`, `8192` tokens), compares `sdpa` vs. `eager` attention latency and peak VRAM, and profiles PyTorch SDPA kernel dispatch (`MATH` vs. `EFFICIENT_ATTENTION`) on Turing (`sm_75`).
 * **Day 06 — KV Memory Allocator:** Implements and simulates a PagedAttention-style block-based `KVCacheAllocator` with reference-counted prefix caching, copy-on-write tail extension, capacity-exhaustion handling, and non-contiguous physical block reuse.
+* **Day 07 — Batch Inference Benchmarking:** Runs a 72-experiment matrix (`eager` vs. `sdpa`, batch sizes `1, 2, 4, 8`, workloads `short`/`medium`/`long`) measuring TTFT, TPOT, E2E latency, throughput, peak VRAM, OOM boundaries, and `TimingStreamer` overhead.
 
 ## Environment & Hardware
 
@@ -44,6 +45,20 @@ llm-inference-optimization/
 │   │   └── images/
 │   │       └── kv_allocator_lifecycle.png
 │   └── report.md
+├── Day-07-Batch-Inference-Benchmark/
+│   ├── notebooks/
+│   │   ├── LLM_INFERNCE_DAY_7.ipynb
+│   │   └── llm_infernce_day_7.py
+│   ├── benchmarks/
+│   │   └── images/
+│   │       ├── throughput_short.png
+│   │       ├── throughput_medium.png
+│   │       ├── throughput_long.png
+│   │       ├── latency_short.png
+│   │       ├── latency_medium.png
+│   │       ├── latency_long.png
+│   │       └── peak_memory_comparison.png
+│   └── report.md
 ├── README.md
 ├── requirements.txt
 └── .gitignore
@@ -60,6 +75,10 @@ llm-inference-optimization/
 | [Day-06-KV-Memory-Allocator/notebooks/llm_inference_day_6_.py](Day-06-KV-Memory-Allocator/notebooks/llm_inference_day_6_.py) | Exported Python script version of the Day 06 notebook. |
 | [Day-06-KV-Memory-Allocator/benchmarks/images/kv_allocator_lifecycle.png](Day-06-KV-Memory-Allocator/benchmarks/images/kv_allocator_lifecycle.png) | Day 06 physical block utilization & prefix-sharing lifecycle chart. |
 | [Day-06-KV-Memory-Allocator/report.md](Day-06-KV-Memory-Allocator/report.md) | Day 06 KV cache allocator architecture and full simulation trace report. |
+| [Day-07-Batch-Inference-Benchmark/notebooks/LLM_INFERNCE_DAY_7.ipynb](Day-07-Batch-Inference-Benchmark/notebooks/LLM_INFERNCE_DAY_7.ipynb) | Day 07 Colab notebook with 72-run batch benchmark & plots. |
+| [Day-07-Batch-Inference-Benchmark/notebooks/llm_infernce_day_7.py](Day-07-Batch-Inference-Benchmark/notebooks/llm_infernce_day_7.py) | Exported Python script version of the Day 07 notebook. |
+| [Day-07-Batch-Inference-Benchmark/benchmarks/images/](Day-07-Batch-Inference-Benchmark/benchmarks/images/) | Day 07 throughput, latency, and peak VRAM comparison charts. |
+| [Day-07-Batch-Inference-Benchmark/report.md](Day-07-Batch-Inference-Benchmark/report.md) | Day 07 batch benchmarking methodology, full comparison tables, and OOM analysis. |
 | [requirements.txt](requirements.txt) | Python dependencies for running the benchmark. |
 | [.gitignore](.gitignore) | Git ignore rules for Python, Jupyter, PyTorch/Hugging Face caches, and OS/IDE files. |
 
@@ -191,6 +210,33 @@ llm-inference-optimization/
 
 ---
 
+### 5. Day 07 — Batch Inference Benchmarking (`eager` vs. `sdpa`, Batch Sizes `1, 2, 4, 8`)
+
+72 experiments across `short` (`128→32`), `medium` (`1024→64`), and `long` (`4096→128`) workloads (**69 succeeded**, **3 OOM** on `eager` `long` `B=8`).
+
+| Long Workload Throughput | Peak GPU Memory (Eager vs. SDPA) |
+| :---: | :---: |
+| ![Long Throughput](Day-07-Batch-Inference-Benchmark/benchmarks/images/throughput_long.png) | ![Peak Memory Comparison](Day-07-Batch-Inference-Benchmark/benchmarks/images/peak_memory_comparison.png) |
+
+#### Full `eager` vs. `sdpa` Comparison (3-Run Medians)
+
+| Workload | Batch | Eager E2E (ms) | SDPA E2E (ms) | E2E Impr. | Eager TPS | SDPA TPS | TPS Impr. | Eager Mem (GB) | SDPA Mem (GB) | Mem Change |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `short` | 1 | 3839.65 | 1015.14 | +73.56% | 8.33 | 31.52 | +278.25% | 2.90 | 2.90 | 0.00% |
+| `short` | 2 | 1408.59 | 1015.24 | +27.92% | 45.44 | 63.04 | +38.75% | 2.91 | 2.91 | -0.03% |
+| `short` | 4 | 1422.11 | 1329.04 | +6.54% | 90.01 | 96.31 | +7.00% | 2.93 | 2.93 | -0.07% |
+| `short` | 8 | 1810.02 | 1171.77 | +35.26% | 141.44 | 218.47 | +54.47% | 2.98 | 2.98 | -0.10% |
+| `medium` | 1 | 2873.40 | 2164.39 | +24.67% | 22.27 | 29.57 | +32.76% | 3.02 | 2.98 | -1.65% |
+| `medium` | 2 | 3097.60 | 2361.96 | +23.75% | 41.32 | 54.19 | +31.15% | 3.17 | 3.07 | -3.10% |
+| `medium` | 4 | 4611.44 | 2784.40 | +39.62% | 55.51 | 91.94 | +65.62% | 3.45 | 3.25 | -5.80% |
+| `medium` | 8 | 4719.73 | 3390.21 | +28.17% | 108.48 | 151.02 | +39.22% | 4.01 | 3.61 | -10.00% |
+| `long` | 1 | 7445.74 | 5071.97 | +31.88% | 17.19 | 25.24 | +46.80% | 4.60 | 3.25 | -29.33% |
+| `long` | 2 | 8708.66 | 5430.07 | +37.65% | 29.40 | 47.14 | +60.38% | 6.31 | 3.61 | -42.76% |
+| `long` | 4 | 14560.82 | 7357.85 | +49.47% | 35.16 | 69.59 | +97.90% | 9.74 | 4.34 | -55.45% |
+| `long` | 8 | **OOM** | 12412.49 | — | **OOM** | 82.50 | — | **OOM** | 5.79 | — |
+
+---
+
 ## Quick Start
 
 ### 1. Run in Google Colab (Recommended)
@@ -209,3 +255,4 @@ pip install -r requirements.txt
 
 * **Day 04 — Attention Optimization:** [Day-04-Attention-Optimization/report.md](Day-04-Attention-Optimization/report.md)
 * **Day 06 — KV Memory Allocator:** [Day-06-KV-Memory-Allocator/report.md](Day-06-KV-Memory-Allocator/report.md)
+* **Day 07 — Batch Inference Benchmarking:** [Day-07-Batch-Inference-Benchmark/report.md](Day-07-Batch-Inference-Benchmark/report.md)
