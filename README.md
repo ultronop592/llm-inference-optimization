@@ -2,13 +2,14 @@
 
 A reproducible benchmarking, kernel-profiling, and memory-management study of LLM inference on **NVIDIA Tesla T4** GPUs and paged KV-cache simulation.
 
-> **Scope:** This repository contains **Day 04 (`Day-04-Attention-Optimization/`)**, **Day 06 (`Day-06-KV-Memory-Allocator/`)**, and **Day 07 (`Day-07-Batch-Inference-Benchmark/`)** of the `llm-inference-optimization` series.
+> **Scope:** This repository contains **Day 04 (`Day-04-Attention-Optimization/`)**, **Day 06 (`Day-06-KV-Memory-Allocator/`)**, **Day 07 (`Day-07-Batch-Inference-Benchmark/`)**, and **Day 08 (`Day-08-Multi-Replica-Serving/`)** of the `llm-inference-optimization` series.
 
 ## Overview
 
 * **Day 04 — Attention Optimization:** Benchmarks `Qwen/Qwen2.5-1.5B-Instruct` prompt-length scaling (`1024`, `4096`, `8192` tokens), compares `sdpa` vs. `eager` attention latency and peak VRAM, and profiles PyTorch SDPA kernel dispatch (`MATH` vs. `EFFICIENT_ATTENTION`) on Turing (`sm_75`).
 * **Day 06 — KV Memory Allocator:** Implements and simulates a PagedAttention-style block-based `KVCacheAllocator` with reference-counted prefix caching, copy-on-write tail extension, capacity-exhaustion handling, and non-contiguous physical block reuse.
 * **Day 07 — Batch Inference Benchmarking:** Runs a 72-experiment matrix (`eager` vs. `sdpa`, batch sizes `1, 2, 4, 8`, workloads `short`/`medium`/`long`) measuring TTFT, TPOT, E2E latency, throughput, peak VRAM, OOM boundaries, and `TimingStreamer` overhead.
+* **Day 08 — Multi-Replica Serving:** Tests a FastAPI + `uvicorn` multi-replica serving setup (`gateway-1` on `:8000`, `worker-1` on `:8001`, `worker-2` on `:8002`) with `/health/ready` discovery, round-robin routing, worker failure failover, and automatic recovery rebalancing.
 
 ## Environment & Hardware
 
@@ -59,6 +60,14 @@ llm-inference-optimization/
 │   │       ├── latency_long.png
 │   │       └── peak_memory_comparison.png
 │   └── report.md
+├── Day-08-Multi-Replica-Serving/
+│   ├── notebooks/
+│   │   ├── LLM_INFERENCE_DAY8_.ipynb
+│   │   └── llm_inference_day8_.py
+│   ├── benchmarks/
+│   │   └── images/
+│   │       └── replica_failover_routing.png
+│   └── report.md
 ├── README.md
 ├── requirements.txt
 └── .gitignore
@@ -79,6 +88,10 @@ llm-inference-optimization/
 | [Day-07-Batch-Inference-Benchmark/notebooks/llm_infernce_day_7.py](Day-07-Batch-Inference-Benchmark/notebooks/llm_infernce_day_7.py) | Exported Python script version of the Day 07 notebook. |
 | [Day-07-Batch-Inference-Benchmark/benchmarks/images/](Day-07-Batch-Inference-Benchmark/benchmarks/images/) | Day 07 throughput, latency, and peak VRAM comparison charts. |
 | [Day-07-Batch-Inference-Benchmark/report.md](Day-07-Batch-Inference-Benchmark/report.md) | Day 07 batch benchmarking methodology, full comparison tables, and OOM analysis. |
+| [Day-08-Multi-Replica-Serving/notebooks/LLM_INFERENCE_DAY8_.ipynb](Day-08-Multi-Replica-Serving/notebooks/LLM_INFERENCE_DAY8_.ipynb) | Day 08 Colab notebook implementing FastAPI gateway, 2 workers, and failover tests. |
+| [Day-08-Multi-Replica-Serving/notebooks/llm_inference_day8_.py](Day-08-Multi-Replica-Serving/notebooks/llm_inference_day8_.py) | Exported Python script version of the Day 08 notebook. |
+| [Day-08-Multi-Replica-Serving/benchmarks/images/replica_failover_routing.png](Day-08-Multi-Replica-Serving/benchmarks/images/replica_failover_routing.png) | Day 08 multi-replica routing & failover distribution chart. |
+| [Day-08-Multi-Replica-Serving/report.md](Day-08-Multi-Replica-Serving/report.md) | Day 08 multi-replica serving architecture and failover test report. |
 | [requirements.txt](requirements.txt) | Python dependencies for running the benchmark. |
 | [.gitignore](.gitignore) | Git ignore rules for Python, Jupyter, PyTorch/Hugging Face caches, and OS/IDE files. |
 
@@ -237,6 +250,20 @@ llm-inference-optimization/
 
 ---
 
+### 6. Day 08 — Multi-Replica Serving & Failover (`gateway-1` + `worker-1`, `worker-2`)
+
+![Multi-Replica Gateway Routing & Failover](Day-08-Multi-Replica-Serving/benchmarks/images/replica_failover_routing.png)
+
+| Phase | Scenario | Total Requests | `worker-1` (`:8001`) | `worker-2` (`:8002`) | Worker Health |
+| :---: | :--- | ---: | ---: | ---: | :--- |
+| 1 | Both workers healthy | 10 | 5 | 5 | Both `healthy` (`150.08–151.41 ms`) |
+| 2 | `worker-2` failed | 10 | 10 | 0 | `worker-1` healthy, `worker-2` unhealthy |
+| 3 | `worker-2` recovered | 10 | 5 | 5 | Both `healthy` |
+| 4 | Teardown → `gateway` + `worker-2` restarted | 10 | 0 | 10 | `worker-1` unhealthy, `worker-2` healthy |
+| 5 | `worker-1` recovered (final check) | 20 | 10 | 10 | Both `healthy` |
+
+---
+
 ## Quick Start
 
 ### 1. Run in Google Colab (Recommended)
@@ -256,3 +283,4 @@ pip install -r requirements.txt
 * **Day 04 — Attention Optimization:** [Day-04-Attention-Optimization/report.md](Day-04-Attention-Optimization/report.md)
 * **Day 06 — KV Memory Allocator:** [Day-06-KV-Memory-Allocator/report.md](Day-06-KV-Memory-Allocator/report.md)
 * **Day 07 — Batch Inference Benchmarking:** [Day-07-Batch-Inference-Benchmark/report.md](Day-07-Batch-Inference-Benchmark/report.md)
+* **Day 08 — Multi-Replica Serving:** [Day-08-Multi-Replica-Serving/report.md](Day-08-Multi-Replica-Serving/report.md)
