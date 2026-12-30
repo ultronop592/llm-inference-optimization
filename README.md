@@ -2,7 +2,7 @@
 
 A reproducible benchmarking, kernel-profiling, and memory-management study of LLM inference on **NVIDIA Tesla T4** GPUs and paged KV-cache simulation.
 
-> **Scope:** This repository contains **Day 04 (`Day-04-Attention-Optimization/`)**, **Day 06 (`Day-06-KV-Memory-Allocator/`)**, **Day 07 (`Day-07-Batch-Inference-Benchmark/`)**, and **Day 08 (`Day-08-Multi-Replica-Serving/`)** of the `llm-inference-optimization` series.
+> **Scope:** This repository contains **Day 04 (`Day-04-Attention-Optimization/`)**, **Day 06 (`Day-06-KV-Memory-Allocator/`)**, **Day 07 (`Day-07-Batch-Inference-Benchmark/`)**, **Day 08 (`Day-08-Multi-Replica-Serving/`)**, and **Day 09 (`Day-09-Tensor-Parallelism/`)** of the `llm-inference-optimization` series.
 
 ## Overview
 
@@ -10,6 +10,7 @@ A reproducible benchmarking, kernel-profiling, and memory-management study of LL
 * **Day 06 — KV Memory Allocator:** Implements and simulates a PagedAttention-style block-based `KVCacheAllocator` with reference-counted prefix caching, copy-on-write tail extension, capacity-exhaustion handling, and non-contiguous physical block reuse.
 * **Day 07 — Batch Inference Benchmarking:** Runs a 72-experiment matrix (`eager` vs. `sdpa`, batch sizes `1, 2, 4, 8`, workloads `short`/`medium`/`long`) measuring TTFT, TPOT, E2E latency, throughput, peak VRAM, OOM boundaries, and `TimingStreamer` overhead.
 * **Day 08 — Multi-Replica Serving:** Tests a FastAPI + `uvicorn` multi-replica serving setup (`gateway-1` on `:8000`, `worker-1` on `:8001`, `worker-2` on `:8002`) with `/health/ready` discovery, round-robin routing, worker failure failover, and automatic recovery rebalancing.
+* **Day 09 — Tensor Parallelism:** Simulates 4-way column-parallel and row-parallel matmul sharding (`X (32, 4096) @ W (4096, 4096)`) and All-Reduce SUM on 1x Tesla T4, verifying numerical precision across FP16/FP32/FP64 and benchmarking single-GPU sharding overhead.
 
 ## Environment & Hardware
 
@@ -68,6 +69,14 @@ llm-inference-optimization/
 │   │   └── images/
 │   │       └── replica_failover_routing.png
 │   └── report.md
+├── Day-09-Tensor-Parallelism/
+│   ├── notebooks/
+│   │   ├── LLM_INFERNCE_DAY_9.ipynb
+│   │   └── llm_infernce_day_9.py
+│   ├── benchmarks/
+│   │   └── images/
+│   │       └── tp_benchmark_and_precision.png
+│   └── report.md
 ├── README.md
 ├── requirements.txt
 └── .gitignore
@@ -92,6 +101,10 @@ llm-inference-optimization/
 | [Day-08-Multi-Replica-Serving/notebooks/llm_inference_day8_.py](Day-08-Multi-Replica-Serving/notebooks/llm_inference_day8_.py) | Exported Python script version of the Day 08 notebook. |
 | [Day-08-Multi-Replica-Serving/benchmarks/images/replica_failover_routing.png](Day-08-Multi-Replica-Serving/benchmarks/images/replica_failover_routing.png) | Day 08 multi-replica routing & failover distribution chart. |
 | [Day-08-Multi-Replica-Serving/report.md](Day-08-Multi-Replica-Serving/report.md) | Day 08 multi-replica serving architecture and failover test report. |
+| [Day-09-Tensor-Parallelism/notebooks/LLM_INFERNCE_DAY_9.ipynb](Day-09-Tensor-Parallelism/notebooks/LLM_INFERNCE_DAY_9.ipynb) | Day 09 Colab notebook simulating 4-way column/row tensor parallelism on 1x T4. |
+| [Day-09-Tensor-Parallelism/notebooks/llm_infernce_day_9.py](Day-09-Tensor-Parallelism/notebooks/llm_infernce_day_9.py) | Exported Python script version of the Day 09 notebook. |
+| [Day-09-Tensor-Parallelism/benchmarks/images/tp_benchmark_and_precision.png](Day-09-Tensor-Parallelism/benchmarks/images/tp_benchmark_and_precision.png) | Day 09 single-GPU TP latency and numerical precision chart. |
+| [Day-09-Tensor-Parallelism/report.md](Day-09-Tensor-Parallelism/report.md) | Day 09 tensor parallelism precision checks and microbenchmark report. |
 | [requirements.txt](requirements.txt) | Python dependencies for running the benchmark. |
 | [.gitignore](.gitignore) | Git ignore rules for Python, Jupyter, PyTorch/Hugging Face caches, and OS/IDE files. |
 
@@ -264,6 +277,20 @@ llm-inference-optimization/
 
 ---
 
+### 7. Day 09 — Tensor Parallelism Simulation (`tp_size = 4`, 1x Tesla T4)
+
+![Tensor Parallelism Benchmark & Precision](Day-09-Tensor-Parallelism/benchmarks/images/tp_benchmark_and_precision.png)
+
+| Execution Mode / Precision | Median Latency (ms) | Relative | Max Abs Diff | Mean Abs Diff | `allclose` Check |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| Baseline (`X @ W`) | 0.186 | 1.00x | — | — | — |
+| Column-Parallel (`4` shards + `cat`) | 0.268 | +44.1% | 0.125 (FP16) | 0.01244 (FP16) | `False` (`1e-2`) |
+| Row-Parallel (`4` shards + `stack`/`sum`) | 0.302 | +62.4% | — | — | `False` (`1e-2` FP16) |
+| Column-Parallel (`GPU FP32`) | — | — | 0.000259 | 2.87e-05 | `True` (`atol=1e-3, rtol=1e-4`) |
+| Column-Parallel (`CPU FP64`) | — | — | 0.0 | 0.0 | `True` (`atol=1e-10, rtol=1e-10`) |
+
+---
+
 ## Quick Start
 
 ### 1. Run in Google Colab (Recommended)
@@ -284,3 +311,4 @@ pip install -r requirements.txt
 * **Day 06 — KV Memory Allocator:** [Day-06-KV-Memory-Allocator/report.md](Day-06-KV-Memory-Allocator/report.md)
 * **Day 07 — Batch Inference Benchmarking:** [Day-07-Batch-Inference-Benchmark/report.md](Day-07-Batch-Inference-Benchmark/report.md)
 * **Day 08 — Multi-Replica Serving:** [Day-08-Multi-Replica-Serving/report.md](Day-08-Multi-Replica-Serving/report.md)
+* **Day 09 — Tensor Parallelism:** [Day-09-Tensor-Parallelism/report.md](Day-09-Tensor-Parallelism/report.md)
