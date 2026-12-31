@@ -1,0 +1,9 @@
+scenario,stage,stage_time_ms,busy_time_ms,idle_time_ms,total_time_ms,utilization_pct
+balanced,GPU 0,10,40,30,70,57.14
+balanced,GPU 1,10,40,30,70,57.14
+balanced,GPU 2,10,40,30,70,57.14
+balanced,GPU 3,10,40,30,70,57.14
+imbalanced,GPU 0,10,40,90,130,30.77
+imbalanced,GPU 1,10,40,90,130,30.77
+imbalanced,GPU 2,25,100,30,130,76.92
+imbalanced,GPU 3,10,40,90,130,30.77
