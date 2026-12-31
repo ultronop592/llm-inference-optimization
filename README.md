@@ -2,7 +2,7 @@
 
 A reproducible benchmarking, kernel-profiling, and memory-management study of LLM inference on **NVIDIA Tesla T4** GPUs and paged KV-cache simulation.
 
-> **Scope:** This repository contains **Day 04 (`Day-04-Attention-Optimization/`)**, **Day 06 (`Day-06-KV-Memory-Allocator/`)**, **Day 07 (`Day-07-Batch-Inference-Benchmark/`)**, **Day 08 (`Day-08-Multi-Replica-Serving/`)**, and **Day 09 (`Day-09-Tensor-Parallelism/`)** of the `llm-inference-optimization` series.
+> **Scope:** This repository contains **Day 04 (`Day-04-Attention-Optimization/`)**, **Day 06 (`Day-06-KV-Memory-Allocator/`)**, **Day 07 (`Day-07-Batch-Inference-Benchmark/`)**, **Day 08 (`Day-08-Multi-Replica-Serving/`)**, **Day 09 (`Day-09-Tensor-Parallelism/`)**, and **Day 10 (`Day-10-Pipeline-Parallelism/`)** of the `llm-inference-optimization` series.
 
 ## Overview
 
@@ -11,6 +11,7 @@ A reproducible benchmarking, kernel-profiling, and memory-management study of LL
 * **Day 07 — Batch Inference Benchmarking:** Runs a 72-experiment matrix (`eager` vs. `sdpa`, batch sizes `1, 2, 4, 8`, workloads `short`/`medium`/`long`) measuring TTFT, TPOT, E2E latency, throughput, peak VRAM, OOM boundaries, and `TimingStreamer` overhead.
 * **Day 08 — Multi-Replica Serving:** Tests a FastAPI + `uvicorn` multi-replica serving setup (`gateway-1` on `:8000`, `worker-1` on `:8001`, `worker-2` on `:8002`) with `/health/ready` discovery, round-robin routing, worker failure failover, and automatic recovery rebalancing.
 * **Day 09 — Tensor Parallelism:** Simulates 4-way column-parallel and row-parallel matmul sharding (`X (32, 4096) @ W (4096, 4096)`) and All-Reduce SUM on 1x Tesla T4, verifying numerical precision across FP16/FP32/FP64 and benchmarking single-GPU sharding overhead.
+* **Day 10 — Pipeline Parallelism:** Simulates 4-stage × 4-micro-batch 1D pipeline scheduling, quantifying pipeline bubbles, Gantt timelines, and GPU utilization degradation under a Stage 2 bottleneck (`[10, 10, 10, 10]` ms vs. `[10, 10, 25, 10]` ms).
 
 ## Environment & Hardware
 
@@ -77,6 +78,19 @@ llm-inference-optimization/
 │   │   └── images/
 │   │       └── tp_benchmark_and_precision.png
 │   └── report.md
+├── Day-10-Pipeline-Parallelism/
+│   ├── notebooks/
+│   │   ├── LLM_INFRENCE_DAY_10.ipynb
+│   │   └── llm_infrence_day_10.py
+│   ├── benchmarks/
+│   │   ├── README.md
+│   │   ├── simulate_imbalanced.py
+│   │   ├── pipeline_metrics.csv
+│   │   └── images/
+│   │       ├── pipeline_gantt_balanced.png
+│   │       ├── pipeline_gantt_imbalanced.png
+│   │       └── pipeline_utilization_comparison.png
+│   └── report.md
 ├── README.md
 ├── requirements.txt
 └── .gitignore
@@ -105,6 +119,11 @@ llm-inference-optimization/
 | [Day-09-Tensor-Parallelism/notebooks/llm_infernce_day_9.py](Day-09-Tensor-Parallelism/notebooks/llm_infernce_day_9.py) | Exported Python script version of the Day 09 notebook. |
 | [Day-09-Tensor-Parallelism/benchmarks/images/tp_benchmark_and_precision.png](Day-09-Tensor-Parallelism/benchmarks/images/tp_benchmark_and_precision.png) | Day 09 single-GPU TP latency and numerical precision chart. |
 | [Day-09-Tensor-Parallelism/report.md](Day-09-Tensor-Parallelism/report.md) | Day 09 tensor parallelism precision checks and microbenchmark report. |
+| [Day-10-Pipeline-Parallelism/notebooks/LLM_INFRENCE_DAY_10.ipynb](Day-10-Pipeline-Parallelism/notebooks/LLM_INFRENCE_DAY_10.ipynb) | Day 10 Colab notebook simulating 4-stage × 4-micro-batch pipeline parallelism. |
+| [Day-10-Pipeline-Parallelism/notebooks/llm_infrence_day_10.py](Day-10-Pipeline-Parallelism/notebooks/llm_infrence_day_10.py) | Exported Python script version of the Day 10 notebook. |
+| [Day-10-Pipeline-Parallelism/benchmarks/simulate_imbalanced.py](Day-10-Pipeline-Parallelism/benchmarks/simulate_imbalanced.py) | Script comparing balanced vs. imbalanced stage schedules and generating CSV/charts. |
+| [Day-10-Pipeline-Parallelism/benchmarks/pipeline_metrics.csv](Day-10-Pipeline-Parallelism/benchmarks/pipeline_metrics.csv) | Per-stage busy time, bubble time, total time, and utilization % results. |
+| [Day-10-Pipeline-Parallelism/report.md](Day-10-Pipeline-Parallelism/report.md) | Day 10 pipeline scheduling, Gantt timelines, and bottleneck analysis report. |
 | [requirements.txt](requirements.txt) | Python dependencies for running the benchmark. |
 | [.gitignore](.gitignore) | Git ignore rules for Python, Jupyter, PyTorch/Hugging Face caches, and OS/IDE files. |
 
@@ -291,6 +310,19 @@ llm-inference-optimization/
 
 ---
 
+### 8. Day 10 — Pipeline Parallelism Simulation (`4` Stages × `4` Micro-batches)
+
+| Balanced Schedule (`70 ms`) | Utilization Comparison (`70 ms` vs. `130 ms`) |
+| :---: | :---: |
+| ![Balanced Pipeline Gantt](Day-10-Pipeline-Parallelism/benchmarks/images/pipeline_gantt_balanced.png) | ![Pipeline Utilization Comparison](Day-10-Pipeline-Parallelism/benchmarks/images/pipeline_utilization_comparison.png) |
+
+| Scenario | Stage Times (ms) | Total Time (ms) | Bottleneck GPU Utilization | Non-Bottleneck GPU Utilization |
+| :--- | :--- | ---: | ---: | ---: |
+| Balanced | `[10, 10, 10, 10]` | `70` | `57.14%` (all GPUs) | `57.14%` (`30 ms` bubble) |
+| Imbalanced | `[10, 10, 25, 10]` | `130` (`+85.7%`) | `76.92%` (`GPU 2`) | `30.77%` (`90 ms` bubble) |
+
+---
+
 ## Quick Start
 
 ### 1. Run in Google Colab (Recommended)
@@ -312,3 +344,4 @@ pip install -r requirements.txt
 * **Day 07 — Batch Inference Benchmarking:** [Day-07-Batch-Inference-Benchmark/report.md](Day-07-Batch-Inference-Benchmark/report.md)
 * **Day 08 — Multi-Replica Serving:** [Day-08-Multi-Replica-Serving/report.md](Day-08-Multi-Replica-Serving/report.md)
 * **Day 09 — Tensor Parallelism:** [Day-09-Tensor-Parallelism/report.md](Day-09-Tensor-Parallelism/report.md)
+* **Day 10 — Pipeline Parallelism:** [Day-10-Pipeline-Parallelism/report.md](Day-10-Pipeline-Parallelism/report.md)
