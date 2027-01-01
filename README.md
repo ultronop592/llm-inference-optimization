@@ -2,7 +2,7 @@
 
 A reproducible benchmarking, kernel-profiling, and memory-management study of LLM inference on **NVIDIA Tesla T4** GPUs and paged KV-cache simulation.
 
-> **Scope:** This repository contains **Day 04 (`Day-04-Attention-Optimization/`)**, **Day 06 (`Day-06-KV-Memory-Allocator/`)**, **Day 07 (`Day-07-Batch-Inference-Benchmark/`)**, **Day 08 (`Day-08-Multi-Replica-Serving/`)**, **Day 09 (`Day-09-Tensor-Parallelism/`)**, **Day 10 (`Day-10-Pipeline-Parallelism/`)**, and **Day 11 (`disaggregated-llm-serving/`)** of the `llm-inference-optimization` series.
+> **Scope:** This repository contains **Day 04 (`Day-04-Attention-Optimization/`)**, **Day 06 (`Day-06-KV-Memory-Allocator/`)**, **Day 07 (`Day-07-Batch-Inference-Benchmark/`)**, **Day 08 (`Day-08-Multi-Replica-Serving/`)**, **Day 09 (`Day-09-Tensor-Parallelism/`)**, **Day 10 (`Day-10-Pipeline-Parallelism/`)**, and **Day 11 (`Day-11-Disaggregated-LLM-Serving/`)** of the `llm-inference-optimization` series.
 
 ## Overview
 
@@ -12,7 +12,7 @@ A reproducible benchmarking, kernel-profiling, and memory-management study of LL
 * **Day 08 — Multi-Replica Serving:** Tests a FastAPI + `uvicorn` multi-replica serving setup (`gateway-1` on `:8000`, `worker-1` on `:8001`, `worker-2` on `:8002`) with `/health/ready` discovery, round-robin routing, worker failure failover, and automatic recovery rebalancing.
 * **Day 09 — Tensor Parallelism:** Simulates 4-way column-parallel and row-parallel matmul sharding (`X (32, 4096) @ W (4096, 4096)`) and All-Reduce SUM on 1x Tesla T4, verifying numerical precision across FP16/FP32/FP64 and benchmarking single-GPU sharding overhead.
 * **Day 10 — Pipeline Parallelism:** Simulates 4-stage × 4-micro-batch 1D pipeline scheduling, quantifying pipeline bubbles, Gantt timelines, and GPU utilization degradation under a Stage 2 bottleneck (`[10, 10, 10, 10]` ms vs. `[10, 10, 25, 10]` ms).
-* **Day 11 — Disaggregated LLM Serving ([disaggregated-llm-serving/](disaggregated-llm-serving/)):** Modular simulation of prefill/decode separation, KV-cache network transfer, PagedAttention block managers, admission control, prefix caching, and independent worker pool scaling.
+* **Day 11 — Disaggregated LLM Serving ([Day-11-Disaggregated-LLM-Serving/](Day-11-Disaggregated-LLM-Serving/)):** Modular simulation of prefill/decode separation, KV-cache network transfer, PagedAttention block managers, admission control, prefix caching, and independent worker pool scaling.
 
 ## Environment & Hardware
 
@@ -92,7 +92,7 @@ llm-inference-optimization/
 │   │       ├── pipeline_gantt_imbalanced.png
 │   │       └── pipeline_utilization_comparison.png
 │   └── report.md
-├── disaggregated-llm-serving/
+├── Day-11-Disaggregated-LLM-Serving/
 │   ├── notebooks/
 │   │   └── day11_experiments.ipynb
 │   ├── src/
@@ -143,9 +143,9 @@ llm-inference-optimization/
 | [Day-10-Pipeline-Parallelism/benchmarks/simulate_imbalanced.py](Day-10-Pipeline-Parallelism/benchmarks/simulate_imbalanced.py) | Script comparing balanced vs. imbalanced stage schedules and generating CSV/charts. |
 | [Day-10-Pipeline-Parallelism/benchmarks/pipeline_metrics.csv](Day-10-Pipeline-Parallelism/benchmarks/pipeline_metrics.csv) | Per-stage busy time, bubble time, total time, and utilization % results. |
 | [Day-10-Pipeline-Parallelism/report.md](Day-10-Pipeline-Parallelism/report.md) | Day 10 pipeline scheduling, Gantt timelines, and bottleneck analysis report. |
-| [disaggregated-llm-serving/README.md](disaggregated-llm-serving/README.md) | Day 11 modular disaggregated serving simulator documentation & benchmark tables. |
-| [disaggregated-llm-serving/src/](disaggregated-llm-serving/src/) | Python modules: `kv_cache.py`, `scheduler.py`, `admission_control.py`, `prefix_cache.py`, `simulation.py`. |
-| [disaggregated-llm-serving/results/](disaggregated-llm-serving/results/) | `latency_comparison.csv`, `scaling_results.csv`, and extracted notebook charts. |
+| [Day-11-Disaggregated-LLM-Serving/README.md](Day-11-Disaggregated-LLM-Serving/README.md) | Day 11 modular disaggregated serving simulator documentation & benchmark tables. |
+| [Day-11-Disaggregated-LLM-Serving/src/](Day-11-Disaggregated-LLM-Serving/src/) | Python modules: `kv_cache.py`, `scheduler.py`, `admission_control.py`, `prefix_cache.py`, `simulation.py`. |
+| [Day-11-Disaggregated-LLM-Serving/results/](Day-11-Disaggregated-LLM-Serving/results/) | `latency_comparison.csv`, `scaling_results.csv`, and extracted notebook charts. |
 | [requirements.txt](requirements.txt) | Python dependencies for running the benchmark. |
 | [.gitignore](.gitignore) | Git ignore rules for Python, Jupyter, PyTorch/Hugging Face caches, and OS/IDE files. |
 
@@ -345,9 +345,9 @@ llm-inference-optimization/
 
 ---
 
-### 9. Day 11 — Disaggregated LLM Serving ([disaggregated-llm-serving/](disaggregated-llm-serving/))
+### 9. Day 11 — Disaggregated LLM Serving ([Day-11-Disaggregated-LLM-Serving/](Day-11-Disaggregated-LLM-Serving/))
 
-![Disaggregated LLM Serving Architecture](disaggregated-llm-serving/diagrams/architecture.png)
+![Disaggregated LLM Serving Architecture](Day-11-Disaggregated-LLM-Serving/diagrams/architecture.png)
 
 | Experiment | Baseline | Optimized | Key Gain |
 | :--- | :--- | :--- | :--- |
@@ -380,4 +380,4 @@ pip install -r requirements.txt
 * **Day 08 — Multi-Replica Serving:** [Day-08-Multi-Replica-Serving/report.md](Day-08-Multi-Replica-Serving/report.md)
 * **Day 09 — Tensor Parallelism:** [Day-09-Tensor-Parallelism/report.md](Day-09-Tensor-Parallelism/report.md)
 * **Day 10 — Pipeline Parallelism:** [Day-10-Pipeline-Parallelism/report.md](Day-10-Pipeline-Parallelism/report.md)
-* **Day 11 — Disaggregated LLM Serving:** [disaggregated-llm-serving/README.md](disaggregated-llm-serving/README.md)
+* **Day 11 — Disaggregated LLM Serving:** [Day-11-Disaggregated-LLM-Serving/README.md](Day-11-Disaggregated-LLM-Serving/README.md)
