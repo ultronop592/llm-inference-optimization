@@ -1,0 +1,3 @@
+Architecture,Average Latency (s),Maximum Latency (s),P95 Latency (s)
+Colocated (2 workers),35.925,68.15,60.222
+"Disaggregated (2P + 2D, 100 Gbps)",30.598,57.712,51.603
