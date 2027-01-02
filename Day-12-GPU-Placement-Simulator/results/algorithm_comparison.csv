@@ -1,0 +1,4 @@
+Algorithm,Successful Workloads,Waiting Workloads,Used VRAM,Free VRAM,Memory Utilization (%)
+first_fit,8,2,266,1014,20.78
+best_fit,8,2,266,1014,20.78
+worst_fit,8,2,266,1014,20.78
