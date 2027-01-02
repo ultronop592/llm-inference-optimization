@@ -2,7 +2,7 @@
 
 A reproducible benchmarking, kernel-profiling, and memory-management study of LLM inference on **NVIDIA Tesla T4** GPUs and paged KV-cache simulation.
 
-> **Scope:** This repository contains **Day 04 (`Day-04-Attention-Optimization/`)**, **Day 06 (`Day-06-KV-Memory-Allocator/`)**, **Day 07 (`Day-07-Batch-Inference-Benchmark/`)**, **Day 08 (`Day-08-Multi-Replica-Serving/`)**, **Day 09 (`Day-09-Tensor-Parallelism/`)**, **Day 10 (`Day-10-Pipeline-Parallelism/`)**, and **Day 11 (`Day-11-Disaggregated-LLM-Serving/`)** of the `llm-inference-optimization` series.
+> **Scope:** This repository contains **Day 04** through **Day 12** (`Day-04-Attention-Optimization/` through `Day-12-GPU-Placement-Simulator/`) of the `llm-inference-optimization` series.
 
 ## Overview
 
@@ -13,6 +13,7 @@ A reproducible benchmarking, kernel-profiling, and memory-management study of LL
 * **Day 09 — Tensor Parallelism:** Simulates 4-way column-parallel and row-parallel matmul sharding (`X (32, 4096) @ W (4096, 4096)`) and All-Reduce SUM on 1x Tesla T4, verifying numerical precision across FP16/FP32/FP64 and benchmarking single-GPU sharding overhead.
 * **Day 10 — Pipeline Parallelism:** Simulates 4-stage × 4-micro-batch 1D pipeline scheduling, quantifying pipeline bubbles, Gantt timelines, and GPU utilization degradation under a Stage 2 bottleneck (`[10, 10, 10, 10]` ms vs. `[10, 10, 25, 10]` ms).
 * **Day 11 — Disaggregated LLM Serving ([Day-11-Disaggregated-LLM-Serving/](Day-11-Disaggregated-LLM-Serving/)):** Modular simulation of prefill/decode separation, KV-cache network transfer, PagedAttention block managers, admission control, prefix caching, and independent worker pool scaling.
+* **Day 12 — GPU Placement Simulator ([Day-12-GPU-Placement-Simulator/](Day-12-GPU-Placement-Simulator/)):** Simulates a 16-GPU × 80 GB cluster (`1,280 GB` VRAM) with `first_fit`/`best_fit`/`worst_fit`, priority scheduling, customer quotas, multi-GPU placement, resource release, and external VRAM fragmentation.
 
 ## Environment & Hardware
 
@@ -110,6 +111,20 @@ llm-inference-optimization/
 │   │   └── charts/
 │   ├── README.md
 │   └── requirements.txt
+├── Day-12-GPU-Placement-Simulator/
+│   ├── notebooks/
+│   │   └── LLM_INFERENCE_DAY_12_.ipynb
+│   ├── src/
+│   │   ├── cluster.py
+│   │   ├── placement.py
+│   │   ├── scheduler.py
+│   │   └── simulation.py
+│   ├── results/
+│   │   ├── algorithm_comparison.csv
+│   │   ├── allocation_log.csv
+│   │   └── charts/
+│   ├── README.md
+│   └── requirements.txt
 ├── README.md
 ├── requirements.txt
 └── .gitignore
@@ -146,6 +161,8 @@ llm-inference-optimization/
 | [Day-11-Disaggregated-LLM-Serving/README.md](Day-11-Disaggregated-LLM-Serving/README.md) | Day 11 modular disaggregated serving simulator documentation & benchmark tables. |
 | [Day-11-Disaggregated-LLM-Serving/src/](Day-11-Disaggregated-LLM-Serving/src/) | Python modules: `kv_cache.py`, `scheduler.py`, `admission_control.py`, `prefix_cache.py`, `simulation.py`. |
 | [Day-11-Disaggregated-LLM-Serving/results/](Day-11-Disaggregated-LLM-Serving/results/) | `latency_comparison.csv`, `scaling_results.csv`, and extracted notebook charts. |
+| [Day-12-GPU-Placement-Simulator/README.md](Day-12-GPU-Placement-Simulator/README.md) | Day 12 16-GPU placement simulator documentation, tables & fragmentation charts. |
+| [Day-12-GPU-Placement-Simulator/src/](Day-12-GPU-Placement-Simulator/src/) | Python modules: `cluster.py`, `placement.py`, `scheduler.py`, `simulation.py`. |
 | [requirements.txt](requirements.txt) | Python dependencies for running the benchmark. |
 | [.gitignore](.gitignore) | Git ignore rules for Python, Jupyter, PyTorch/Hugging Face caches, and OS/IDE files. |
 
@@ -358,6 +375,19 @@ llm-inference-optimization/
 
 ---
 
+### 10. Day 12 — GPU Placement Simulator ([Day-12-GPU-Placement-Simulator/](Day-12-GPU-Placement-Simulator/))
+
+![GPU Memory Fragmentation Simulation](Day-12-GPU-Placement-Simulator/results/charts/memory_fragmentation.png)
+
+| Experiment | Result | Details |
+| :--- | :--- | :--- |
+| Priority + Quota Scheduler (`16 × 80 GB`) | `8/10` allocated (`266 GB`, `20.78%`) | `W6` (multi-GPU) & `W10` (`free` quota `2/2`) queued |
+| Algorithm Comparison (`first`/`best`/`worst_fit`) | `8/10` allocated across all three | `266 GB` used, `1,014 GB` free |
+| External Fragmentation (`50 GB` used per GPU) | `60 GB` single-GPU **FAILED** | `480 GB` total free, max `30 GB`/GPU |
+| Multi-GPU Recovery (`30 GB × 2` GPUs) | **SUCCEEDED** | Allocated on `GPU 0` & `GPU 1` (`80 GB` used each) |
+
+---
+
 ## Quick Start
 
 ### 1. Run in Google Colab (Recommended)
@@ -381,3 +411,4 @@ pip install -r requirements.txt
 * **Day 09 — Tensor Parallelism:** [Day-09-Tensor-Parallelism/report.md](Day-09-Tensor-Parallelism/report.md)
 * **Day 10 — Pipeline Parallelism:** [Day-10-Pipeline-Parallelism/report.md](Day-10-Pipeline-Parallelism/report.md)
 * **Day 11 — Disaggregated LLM Serving:** [Day-11-Disaggregated-LLM-Serving/README.md](Day-11-Disaggregated-LLM-Serving/README.md)
+* **Day 12 — GPU Placement Simulator:** [Day-12-GPU-Placement-Simulator/README.md](Day-12-GPU-Placement-Simulator/README.md)
